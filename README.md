@@ -21,7 +21,7 @@ A web application branded for **PHIN Kafi** (Vietnamese coffee from Switzerland,
 | Low-code / no-code exports | Figma design: [PHIN Dial-in in Figma](https://www.figma.com/design/wAwisPu8mBdwfxbjY021eN/PHIN-Dial-in?node-id=1-307&t=Pj0qBKTYDaNcfAln-1) · exports in [`docs/sketches/`](docs/sketches): sitemap, user flow and wireframes (`.svg`), all screens in one draw.io file (`.drawio`) |
 | API contract and test requests | [`contracts/dialin-api.openapi.json`](contracts/dialin-api.openapi.json) (OpenAPI 3.1) · [`postman/phin-dialin.postman_collection.json`](postman/phin-dialin.postman_collection.json) · interactive docs at `/docs` while the app runs |
 | Presentation recording (max. 20 min) | **Link: _to be added_** · Content: milestones, results, and one workflow in detail: logging a Phin brew → advice → saving the recipe |
-| Deployed application | Not publicly hosted (optional for this course). The app runs locally with the steps below. |
+| Deployed application | Not publicly hosted (optional for this course). The app runs locally with the [Quick start](#quick-start) or as a container with [Docker](#run-with-docker) (lecture 09A). |
 
 ### Quick start
 
