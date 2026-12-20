@@ -11,10 +11,33 @@
 <body>
   <header class="site-header">
     <a class="brand" href="#/">PHIN <span>Dial-in</span></a>
-    <nav><a href="#/">Coffees</a></nav>
+    <nav>
+      <a href="#/">Coffees</a>
+      <span class="who" id="who" hidden></span>
+      <button type="button" class="link" id="logout-btn" hidden>Log out</button>
+    </nav>
   </header>
 
   <main id="app" aria-live="polite"></main>
+
+  <!-- Login / create account -->
+  <template id="tpl-login">
+    <section class="panel narrow">
+      <h1>Log in</h1>
+      <p class="lead">Log in to see your coffees, or create an account with your email.</p>
+      <form id="login-form" novalidate>
+        <label>Email <input name="email" type="email" autocomplete="username" required></label>
+        <label>Password <span class="hint">at least 8 characters</span>
+          <input name="password" type="password" autocomplete="current-password" minlength="8" required></label>
+        <p class="form-error" role="alert" hidden></p>
+        <div class="actions">
+          <button type="submit">Log in</button>
+          <button type="button" class="secondary" id="register-btn">Create account</button>
+        </div>
+      </form>
+      <p class="hint">Demo account: <strong>demo@phin.local</strong> · password <strong>phin-demo-2026</strong></p>
+    </section>
+  </template>
 
   <!-- Page 1: coffee list -->
   <template id="tpl-list">

@@ -39,6 +39,19 @@ h2 { font-size: 1.15rem; text-transform: uppercase; margin: 0 0 0.75rem; }
 .site-header a { color: var(--cream); }
 .brand { font-weight: 700; font-size: 1.3rem; text-decoration: none; }
 .brand span { font-weight: 500; }
+.site-header nav { display: flex; align-items: center; gap: 1rem; }
+.who { color: var(--cream); font-size: 0.85rem; }
+button.link {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: var(--cream);
+  font: inherit;
+  text-transform: none;
+  text-decoration: underline;
+}
+.narrow { max-width: 440px; margin: 2rem auto; display: grid; gap: 0.75rem; }
+.narrow form { display: grid; gap: 0.75rem; }
 
 main { max-width: 1000px; margin: 0 auto; padding: 1rem 1rem 3rem; }
 section { margin-top: 1.5rem; }
@@ -132,4 +145,5 @@ dialog::backdrop { background: rgb(2 9 18 / 0.5); }
 @media (max-width: 600px) {
   .wide { grid-column: auto; }
   h1 { font-size: 1.6rem; }
+  .who { display: none; } /* keep the header on one line on phones */
 }

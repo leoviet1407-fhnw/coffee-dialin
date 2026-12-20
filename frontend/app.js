@@ -1,6 +1,6 @@
 // PHIN Dial-in frontend.
-// Two pages driven by the URL hash: "#/" = coffee list, "#/coffees/3" = coffee detail.
-// All data comes from the backend API; the browser stores nothing.
+// Pages driven by the URL hash: "#/login", "#/" = coffee list, "#/coffees/3" = coffee detail.
+// All data comes from the backend API. The browser stores only the login token.
 
 const app = document.getElementById("app");
 
@@ -44,12 +44,39 @@ const LABELS = {
 
 // ---- API helper -------------------------------------------------------------------------
 
+// ---- login token ----------------------------------------------------------------------
+// The signed JWT from POST /api/auth/token is kept in localStorage so a reload stays logged in,
+// and sent as "Authorization: Bearer <token>" with every request (lecture 08: Bearer token).
+
+const TOKEN_KEY = "phin-dialin-token";
+
+function getToken() {
+  try { return localStorage.getItem(TOKEN_KEY); } catch { return null; }
+}
+
+function setToken(token) {
+  try {
+    if (token) localStorage.setItem(TOKEN_KEY, token);
+    else localStorage.removeItem(TOKEN_KEY);
+  } catch { /* storage blocked: the user simply has to log in again after a reload */ }
+}
+
 async function api(method, path, body) {
+  const headers = body ? { "Content-Type": "application/json" } : {};
+  const token = getToken();
+  if (token) headers.Authorization = `Bearer ${token}`;
   const res = await fetch(`/api${path}`, {
     method,
-    headers: body ? { "Content-Type": "application/json" } : {},
+    headers,
     body: body ? JSON.stringify(body) : undefined,
   });
+  if (res.status === 401 && !path.startsWith("/auth/token")) {
+    // Missing, expired or logged-out token: forget it and show the login page.
+    setToken(null);
+    showUser(null);
+    location.hash = "#/login";
+    throw new Error("Please log in.");
+  }
   if (res.status === 204) return null;
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(describeError(data.detail) || `Request failed (${res.status}).`);
@@ -324,12 +351,65 @@ async function deleteBrew(coffeeId, method, brew) {
 
 // ---- routing --------------------------------------------------------------------------------
 
+// ---- login page -------------------------------------------------------------------------
+
+function showUser(user) {
+  document.getElementById("who").hidden = !user;
+  document.getElementById("who").textContent = user ? user.email : "";
+  document.getElementById("logout-btn").hidden = !user;
+}
+
+function showLogin() {
+  mount("tpl-login");
+  document.title = "Log in · PHIN Dial-in";
+  const form = document.getElementById("login-form");
+
+  const logIn = async (body) => {
+    const { access_token } = await api("POST", "/auth/token", body);
+    setToken(access_token);
+    showUser(await api("GET", "/auth/me"));
+    location.hash = "#/";
+  };
+
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    try {
+      await logIn(formBody(form));
+    } catch (err) {
+      showError(form, err.message);
+    }
+  });
+
+  document.getElementById("register-btn").addEventListener("click", async () => {
+    const body = formBody(form);
+    try {
+      await api("POST", "/auth/register", body);
+      await logIn(body);
+    } catch (err) {
+      showError(form, err.message);
+    }
+  });
+}
+
+document.getElementById("logout-btn").addEventListener("click", () => {
+  // A JWT is not stored on the server: logging out means this browser forgets it.
+  setToken(null);
+  showUser(null);
+  location.hash = "#/login";
+});
+
 async function route() {
+  if (!getToken()) return showLogin();
+  if (location.hash === "#/login") {
+    location.hash = "#/"; // already logged in; the hashchange event routes again
+    return;
+  }
   const match = location.hash.match(/^#\/coffees\/(\d+)$/);
   try {
     if (match) await showDetail(Number(match[1]));
     else await showList();
   } catch (err) {
+    if (!getToken()) return; // the login expired: api() has already switched to the login page
     // e.g. 404 "Coffee 999 was not found."
     app.replaceChildren(
       el("h1", {}, "We couldn't find this coffee."),
@@ -339,4 +419,11 @@ async function route() {
 }
 
 window.addEventListener("hashchange", () => { currentMethod = "phin"; route(); });
-route();
+
+// On page load: if a token is stored, find out whose it is; a stale token sends us to the login page.
+(async () => {
+  if (getToken()) {
+    try { showUser(await api("GET", "/auth/me")); } catch { /* api() already switched to #/login */ }
+  }
+  route();
+})();
