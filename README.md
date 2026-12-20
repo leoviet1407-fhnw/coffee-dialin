@@ -14,7 +14,7 @@ A web application branded for **PHIN Kafi** (Vietnamese coffee from Switzerland,
 | What | Where |
 | --- | --- |
 | Source code | [`dialin_api/`](dialin_api) backend (FastAPI, SQLAlchemy) · [`frontend/`](frontend) HTML, CSS, JavaScript · [`tests/`](tests) · [`scripts/`](scripts) |
-| Project documentation | This README: [analysis](#1-analysis), [design](#2-design), [implementation](#3-implementation), [plan](#4-plan), [decisions](#decisions) · Code and database walkthrough: [`docs/EXPLAINED.md`](docs/EXPLAINED.md) |
+| Project documentation | This README: [analysis](#1-analysis), [design](#2-design), [implementation](#3-implementation), [known limitations](#known-limitations), [plan](#4-plan), [decisions](#decisions) · Code and database walkthrough: [`docs/EXPLAINED.md`](docs/EXPLAINED.md) |
 | Team and contributions | [Team and responsibilities](#team-and-responsibilities) |
 | Run locally | [Quick start](#quick-start) below; details in [Run it](#run-it); with Docker: [Run with Docker](#run-with-docker) |
 | Security | [Security: action, policy, checks, limitations](#security) |
@@ -406,6 +406,17 @@ Following lecture 08 ("README: action · policy · reproducible checks · limita
 | **Rejected cases** | No token or an expired / altered / wrongly signed token → **401**. Ordinary user `POST /api/products` → **403**, nothing saved. User B opens or changes user A's coffee or brew → **404**, nothing changed. Wrong password → **401** with the same message as an unknown email. |
 | **Reproducible checks** | `pytest tests/test_auth.py` (signed out, invalid tokens, user 403 / admin 201, ownership 404, password hashes); Postman folder *0 · Accounts and permissions*; by hand in `/docs`: *Authorize* with the `access_token` from `/api/auth/token`, then try `POST /api/products` as `demo@phin.local` (403) and `admin@phin.local` (201). |
 | **Limitations** | Logout only forgets the token in this browser: a JWT stays valid until it expires (30 minutes); no server-side revocation. The token is kept in `localStorage`; no account recovery, password change or login throttling; admins are created by the seed, not through the API. No HTTPS locally: use the host's TLS when deployed. Without `DIALIN_JWT_SECRET` a random key is used per run. |
+
+### Known limitations
+
+| Area | Limitation |
+| --- | --- |
+| Hosting | Not publicly hosted (optional for this course); runs locally or with Docker. |
+| Database | SQLite allows one writer at a time: fine for a few users, not for many. No migrations (Alembic): after changing `models.py`, delete `data/dialin.db`. |
+| Accounts | No password reset or change, no login throttling; admins are created by the seed only. Logout only forgets the token in the browser; a token stays valid until it expires (30 min). See [Security](#security). |
+| Data | PHIN bag sizes (250 g) and reorder links (homepage) are placeholders in `dialin_api/seed.py`. Grinder settings are free text, so they are not compared across grinders. |
+| Features | Brews cannot be edited (delete and log again); one recipe per coffee and method, no recipe history; Phin and espresso only. |
+| Advice | Rule-based on the latest brew only; it does not compare with earlier brews. |
 
 ### Test
 
