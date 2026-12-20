@@ -5,7 +5,7 @@
 A web application branded for **PHIN Kafi** (Vietnamese coffee from Switzerland, [phinkafi.ch](https://phinkafi.ch), a team member's own brand), built around its coffees and two brew methods: the traditional **Phin filter** and the **espresso machine**.
 
 > Web-based Applications · FHNW · HS26 · group project
-> **Status:** working application (backend, SQLite database, frontend, 45 tests, Postman collection). Not implemented: user accounts, Docker deployment. How the code works: [docs/EXPLAINED.md](docs/EXPLAINED.md).
+> **Status:** working application: backend, SQLite database, frontend, login with user/admin permissions, 63 tests, Postman collection, Dockerfile. How the code works: [docs/EXPLAINED.md](docs/EXPLAINED.md).
 
 ---
 
@@ -16,7 +16,8 @@ A web application branded for **PHIN Kafi** (Vietnamese coffee from Switzerland,
 | Source code | [`dialin_api/`](dialin_api) backend (FastAPI, SQLAlchemy) · [`frontend/`](frontend) HTML, CSS, JavaScript · [`tests/`](tests) · [`scripts/`](scripts) |
 | Project documentation | This README: [analysis](#1-analysis), [design](#2-design), [implementation](#3-implementation), [plan](#4-plan), [decisions](#decisions) · Code and database walkthrough: [`docs/EXPLAINED.md`](docs/EXPLAINED.md) |
 | Team and contributions | [Team and responsibilities](#team-and-responsibilities) |
-| Run locally | [Quick start](#quick-start) below; details in [Run it](#run-it) |
+| Run locally | [Quick start](#quick-start) below; details in [Run it](#run-it); with Docker: [Run with Docker](#run-with-docker) |
+| Security | [Security: action, policy, checks, limitations](#security) |
 | Low-code / no-code exports | Figma design: [PHIN Dial-in in Figma](https://www.figma.com/design/wAwisPu8mBdwfxbjY021eN/PHIN-Dial-in?node-id=1-307&t=Pj0qBKTYDaNcfAln-1) · exports in [`docs/sketches/`](docs/sketches): sitemap, user flow and wireframes (`.svg`), all screens in one draw.io file (`.drawio`) |
 | API contract and test requests | [`contracts/dialin-api.openapi.json`](contracts/dialin-api.openapi.json) (OpenAPI 3.1) · [`postman/phin-dialin.postman_collection.json`](postman/phin-dialin.postman_collection.json) · interactive docs at `/docs` while the app runs |
 | Presentation recording (max. 20 min) | **Link: _to be added_** · Content: milestones, results, and one workflow in detail: logging a Phin brew → advice → saving the recipe |
@@ -48,7 +49,14 @@ pip install -r requirements-test.txt
 uvicorn dialin_api.main:app --reload
 ```
 
-Then open <http://localhost:8000> (app) and <http://localhost:8000/docs> (API). Run the tests with `pytest`.
+Then open <http://localhost:8000> (app) and <http://localhost:8000/docs> (API), and log in with a fictional demo account:
+
+| Account | Email | Password | Role |
+| --- | --- | --- | --- |
+| Demo user (owns two demo coffees) | `demo@phin.local` | `phin-demo-2026` | user |
+| Demo admin (may change the PHIN catalogue) | `admin@phin.local` | `phin-admin-2026` | admin |
+
+Or create your own account on the login page (new accounts always get the user role). Run the tests with `pytest`.
 
 ---
 
@@ -253,6 +261,9 @@ Based on PHIN's brew guide at [phinkafi.ch](https://phinkafi.ch).
 | R6 | **Stock:** logging a brew subtracts its dose from `grams_left`. A brew needing more than is left is refused and nothing changes. | 409 |
 | R7 | **Low stock:** when `grams_left` is less than 3 × the last dose, the coffee is flagged `low_stock` and PHIN coffees show their reorder link. | (in coffee response) |
 | R8 | Deleting a brew returns its dose to stock. Deleting a coffee deletes its brews and recipes. | 204 |
+| R9 | **Login:** every route except the PHIN range, register and login needs a valid token. | 401 |
+| R10 | **Ownership:** each user sees and changes only their own coffees, brews and recipes; someone else's looks missing. | 404 |
+| R11 | **Permission:** only an admin (permission `products:write`) may add or change PHIN coffees in the catalogue. | 403 |
 
 ### API operations
 
@@ -260,7 +271,12 @@ Base path `/api`. FastAPI will generate the OpenAPI contract; we commit it to `c
 
 | Method | Path | Purpose | Success | Failures |
 | --- | --- | --- | --- | --- |
-| GET | `/products` | PHIN range to prefill "add coffee" | 200 | |
+| POST | `/auth/register` | Create an account (role: user) | 201 | 409, 422 |
+| POST | `/auth/token` | Log in: verify the password, get a signed JWT | 200 | 401 |
+| GET | `/auth/me` | Who am I, which permissions | 200 | 401 |
+| GET | `/products` | PHIN range to prefill "add coffee" (public) | 200 | |
+| POST | `/products` | **Admin:** add a PHIN coffee | 201 + `Location` | 401, 403, 409, 422 |
+| PUT | `/products/{id}` | **Admin:** change a PHIN coffee | 200 | 401, 403, 404, 422 |
 | GET | `/coffees` | List coffees with stock | 200 | |
 | POST | `/coffees` | Add a coffee | 201 + `Location` | 422 |
 | GET | `/coffees/{id}` | Read a coffee | 200 | 404 |
@@ -319,19 +335,20 @@ Browser (frontend/: HTML, CSS, JS, PHIN styling)  ──HTTP + JSON──▶  Uv
 | Backend | Python, FastAPI, Pydantic, Uvicorn | Used in class; validation and OpenAPI come from the schemas. |
 | Database | **SQLite** via **SQLAlchemy 2 (ORM)** | Real tables, foreign keys, constraints and transactions in one file; no server; switch to PostgreSQL with one setting. |
 | Frontend | Plain HTML, CSS, JavaScript, served by the same app | Matches the frontend class (9 Nov); no build step, no CORS. |
-| Tests | pytest + FastAPI `TestClient` (fresh SQLite file per test) | Every rule and status code has a test. |
-| Environment | GitHub Codespaces (`.devcontainer`) | Course setup; reproducible for the graders. |
-| Later | User accounts (23 Nov), Dockerfile (30 Nov), Alembic migrations | Follows the course schedule. |
+| Security | **pwdlib** password hashes, **PyJWT** signed tokens, role permissions | The JWT route of lecture 08A (A23–A26); our frontend calls a JSON API. |
+| Tests | pytest + FastAPI `TestClient` (fresh SQLite file per test) | Every rule and status code has a test, including 401 / 403 / 404 for security. |
+| Environment | GitHub Codespaces (`.devcontainer`), Docker (`Dockerfile`) | Course setup (lecture 09A); reproducible for the graders. |
 
 ### Database tables
 
 ```
-products 1 ──< coffees 1 ──< brews
-                  1
-                  └──< recipes >── 1 brews      UNIQUE (coffee_id, method)
+users 1 ──< coffees >── 0..1 products
+               1
+               ├──< brews
+               └──< recipes >── 1 brews      UNIQUE (coffee_id, method)
 ```
 
-Deleting a coffee removes its brews and recipes (`ON DELETE CASCADE`); stock can never go negative (`CHECK grams_left >= 0`); every change runs in one transaction.
+Deleting a coffee removes its brews and recipes (`ON DELETE CASCADE`); stock can never go negative (`CHECK grams_left >= 0`); every change runs in one transaction. `users` holds the email, the password **hash** and the role (`user` or `admin`).
 
 ### Run it
 
@@ -344,8 +361,51 @@ uvicorn dialin_api.main:app --reload
 
 - App: <http://localhost:8000> · interactive API docs: <http://localhost:8000/docs>
 - In Codespaces: dependencies install automatically; run `uvicorn dialin_api.main:app --reload --host 0.0.0.0` and open port 8000 (keep it private).
-- The database file `data/dialin.db` is created on first start with the PHIN range and two demo coffees. Delete it to start fresh; set `DIALIN_DEMO_DATA=0` to start without demo coffees.
+- The database file `data/dialin.db` is created on first start with the PHIN range, the two fictional demo accounts and two demo coffees. Delete it to start fresh; set `DIALIN_DEMO_DATA=0` to start without demo data.
+- Settings come from environment variables (see [`.env.example`](.env.example)): `DIALIN_JWT_SECRET` (signs the login tokens; without it a random key is used and everyone logs in again after a restart), `DATA_DIR` (folder of the database file), `DIALIN_DEMO_DATA`.
 - Look inside: `sqlite3 data/dialin.db` then `.tables` / `SELECT * FROM coffees;`.
+
+### Run with Docker
+
+As in lecture 09A (slides A10–A14). Install Docker Desktop and start it, then from the project folder:
+
+```bash
+docker build -t phin-dialin:demo .
+```
+
+macOS / Linux:
+
+```bash
+mkdir -p data
+docker run --detach --name phin-dialin-demo --publish 127.0.0.1:8080:8000 --mount "type=bind,source=$(pwd)/data,target=/data" --env DATA_DIR=/data --env DIALIN_JWT_SECRET=change-me-to-a-long-random-value phin-dialin:demo
+```
+
+Windows (PowerShell):
+
+```powershell
+New-Item -ItemType Directory -Force data
+docker run --detach --name phin-dialin-demo `
+  --publish 127.0.0.1:8080:8000 `
+  --mount "type=bind,source=$($PWD.Path)\data,target=/data" `
+  --env DATA_DIR=/data `
+  --env DIALIN_JWT_SECRET=change-me-to-a-long-random-value `
+  phin-dialin:demo
+```
+
+Open <http://localhost:8080>. 8080 is the browser port; Uvicorn listens on 8000 inside the container. The database lives in the mounted `data/` folder, so it survives stopping, removing and recreating the container. After a code change: rebuild the image, then recreate the container with the same mount.
+
+### Security
+
+Following lecture 08 ("README: action · policy · reproducible checks · limitations") and the JWT route of the 08A walkthrough (A23–A26).
+
+| | |
+| --- | --- |
+| **Protected actions** | (1) Everything with coffees, brews and recipes: only for logged-in users, and only for the user's own records. (2) Adding or changing coffees in the PHIN catalogue (`POST /api/products`, `PUT /api/products/{id}`): admins only. |
+| **Policy** | Login: `POST /api/auth/token` checks the password with **pwdlib** (`PasswordHash.recommended()`, only the hash is stored) and returns a **signed JWT** (claims `sub`, `iss`, `aud`, `exp`, `scope`; HS256; key from `DIALIN_JWT_SECRET`). Every protected request: validate the token with a fixed algorithm and key, issuer, audience and expiry → **401** if anything is wrong. Permissions are set on the server: `ROLE_PERMISSIONS = {"user": {}, "admin": {"products:write"}}`, taken from the account's current role and intersected with the token scope; a missing permission → **403** before the service runs. Ownership: every coffee query is limited to the logged-in user; someone else's record answers **404**, like a missing one ("an ID locates data, it does not grant access"). New accounts always get the user role. |
+| **Permitted case** | Admin `POST /api/products` → **201**, the coffee is saved and listed. The demo user reads and changes their own coffees. |
+| **Rejected cases** | No token or an expired / altered / wrongly signed token → **401**. Ordinary user `POST /api/products` → **403**, nothing saved. User B opens or changes user A's coffee or brew → **404**, nothing changed. Wrong password → **401** with the same message as an unknown email. |
+| **Reproducible checks** | `pytest tests/test_auth.py` (signed out, invalid tokens, user 403 / admin 201, ownership 404, password hashes); Postman folder *0 · Accounts and permissions*; by hand in `/docs`: *Authorize* with the `access_token` from `/api/auth/token`, then try `POST /api/products` as `demo@phin.local` (403) and `admin@phin.local` (201). |
+| **Limitations** | Logout only forgets the token in this browser: a JWT stays valid until it expires (30 minutes); no server-side revocation. The token is kept in `localStorage`; no account recovery, password change or login throttling; admins are created by the seed, not through the API. No HTTPS locally: use the host's TLS when deployed. Without `DIALIN_JWT_SECRET` a random key is used per run. |
 
 ### Test
 
@@ -355,7 +415,7 @@ pytest
 
 After changing routes or schemas, update the contract with `python scripts/export_openapi.py` (a test fails if it is out of date).
 
-**Postman:** import [`postman/phin-dialin.postman_collection.json`](postman/phin-dialin.postman_collection.json), start the app, then *Run collection*. Its 25 requests cover every operation with a success and an error case (404, 409, 422), pass IDs to each other, check the status codes and messages, and delete their own test data at the end. `baseUrl` is `http://localhost:8000/api`; change it for Codespaces.
+**Postman:** import [`postman/phin-dialin.postman_collection.json`](postman/phin-dialin.postman_collection.json), start the app, then *Run collection*. Its 33 requests cover every operation with a success and an error case (401, 403, 404, 409, 422). Folder 0 creates a fresh test account and logs in; the token and IDs are passed between requests; the status codes and messages are checked; test coffees are deleted at the end. `baseUrl` is `http://localhost:8000/api`; change it for Codespaces.
 
 ---
 
@@ -368,7 +428,7 @@ After changing routes or schemas, update the contract with `python scripts/expor
 | Problem, value and scope | 15% | A real process (dialing in) with clear users, value and explicit scope. |
 | Functionality and business rules | 25% | Full CRUD on coffees, brews with advice, recipe rules, stock rules (R6–R8). Validation (422) and state conflicts (409) are kept apart, as taught. |
 | Architecture, API and data | 20% | Layered FastAPI backend, OpenAPI contract, related data (product → coffee → brews/recipes) in SQLite with an ORM, foreign keys and transactions. |
-| Testing and security | 15% | Tests for every success and failure case; user accounts in the security week. |
+| Testing and security | 15% | 63 tests for every success and failure case; login with pwdlib + JWT, 401 / 403 / 404 checks, documented in [Security](#security). |
 | Usability | 10% | Prefilled forms, one clear suggestion, inline errors, responsive layout, PHIN branding. |
 | Documentation, reproducibility, collaboration | 15% | This README, Codespaces setup, seed data, contribution table, commits from every member. |
 
@@ -408,12 +468,16 @@ To keep it simple, both methods share one brew log, one recipe workflow and one 
 | 11 Nov | Plain HTML, CSS and JavaScript served by FastAPI | As taught in the course; no build step and no CORS. |
 | 11 Nov | API contract generated from the code and checked by a test | The contract and the running API cannot drift apart. |
 | 16 Nov | Remove the JSON prototype backend; `dialin_api` is the only backend | One code base to test, document and present. |
+| 20 Dec | Login with the JWT route of lecture 08A (pwdlib hashes, PyJWT tokens) | Our frontend calls a JSON API with a Bearer token; this is the taught token route. |
+| 20 Dec | Two roles: user and admin; only admins may change the PHIN catalogue (403) | A verified user is not automatically an admin (08A): one protected action with a permitted and a rejected case. |
+| 20 Dec | Each user sees only their own coffees; others' records answer 404 | "An ID locates data, it does not grant access" (lecture 08); 404 does not reveal which IDs exist. |
+| 20 Dec | Dockerfile and `DATA_DIR` as in lecture 09A; no public hosting | Local reproducibility is required, hosting is optional; the database stays in a mounted folder. |
 
 ### Team and responsibilities
 
 | Member | Main responsibility | Contributions |
 | --- | --- | --- |
-| Pham Lac Viet Ha | Coordination, README, analysis, PHIN brand/UI, workflows, sketches, frontend | plan, design, Figma wireframes, user flow and sitemap, frontend, SQLite version of the backend and docs with AI help, Postman collection, decisions |
+| Pham Lac Viet Ha | Coordination, README, analysis, PHIN brand/UI, workflows, sketches, frontend | plan, design, Figma wireframes, user flow and sitemap, frontend incl. login page, SQLite version of the backend, user accounts and permissions, Dockerfile and docs with AI help, Postman collection, decisions |
 | Janusz Buhler | API contract, backend, advice rules, data/persistence, stock rules, tests, deployment | first backend prototype (FastAPI skeleton, JSON store, seed data, coffee CRUD with roast-date and low-stock rules, brew logging with stock rule and advice, tests for success and error cases, OpenAPI contract and sync test), Milestone 2 README; merged the prototype with the SQLite version and removed it |
 
 Both members review the whole project. Very unequal contributions may lead to individual grading.

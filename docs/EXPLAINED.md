@@ -29,10 +29,12 @@ Browser (frontend/)                         Server: one Python process (Uvicorn 
 | `dialin_api/service.py` | `DialInService`: the business rules. Stock, recipes, prefill from PHIN products, roast date check. Raises `NotFound`, `RuleViolation`, `Conflict`. |
 | `dialin_api/advice.py` | Pure functions that turn one brew into one suggestion. No database, no HTTP, easy to test. |
 | `dialin_api/models.py` | The four tables as Python classes. |
-| `dialin_api/db.py` | Creates the SQLAlchemy engine for SQLite and switches on foreign keys. |
-| `dialin_api/seed.py` | The PHIN range (always) and two demo coffees (only into an empty database). |
+| `dialin_api/db.py` | Creates the SQLAlchemy engine for SQLite, switches on foreign keys, and adds the owner column to databases made before accounts existed. |
+| `dialin_api/security.py` | Password hashing with **pwdlib** and signed tokens with **PyJWT** (issue + verify). |
+| `dialin_api/accounts.py` | Register, log in, find the user behind a token; `ROLE_PERMISSIONS`; `Unauthorized` (401) and `Forbidden` (403). |
+| `dialin_api/seed.py` | The PHIN range (added once), the fictional demo user and admin, and two demo coffees (only into an empty database). |
 | `frontend/` | Static files. `app.js` calls the API with `fetch()` and draws the two pages. |
-| `tests/` | 45 automatic checks: every rule and every status code. |
+| `tests/` | 63 automatic checks: every rule and every status code, including the security checks. |
 | `contracts/dialin-api.openapi.json` | The API contract, generated from the code; a test fails if it is out of date. |
 
 ## 2. One request, step by step
@@ -74,10 +76,13 @@ Switching later is a one-line change: set `DIALIN_DATABASE_URL=postgresql://…`
 ### The tables
 
 ```
-products 1 ──< coffees 1 ──< brews
-                  1
-                  └──< recipes >── 1 brews      (max. one recipe per coffee and method)
+users 1 ──< coffees >── 0..1 products
+               1
+               ├──< brews
+               └──< recipes >── 1 brews      (max. one recipe per coffee and method)
 ```
+
+`users` holds `email` (unique), `password_hash` (never the password) and `role` (`user` or `admin`). `coffees.user_id` says who owns the coffee.
 
 | Table | Key columns | Notes |
 | --- | --- | --- |
@@ -131,7 +136,7 @@ To start again with demo data, stop the server and delete `data/dialin.db`.
 ### Known limits (good to mention honestly)
 
 - **No migrations yet**: `create_all()` creates missing tables but does not change existing ones. After changing `models.py`, delete `data/dialin.db`. The professional tool for this is **Alembic**.
-- **No users yet**: everyone sees all coffees. Accounts follow in the API security week (23 Nov): a `users` table and a `user_id` column on `coffees`.
+- **Logout and tokens**: a JWT is not stored on the server, so logout only makes the browser forget it; the token stays valid until it expires (30 minutes).
 
 ## 4. Validation, rules and status codes
 
@@ -142,11 +147,32 @@ The course distinguishes "does the input match the schema?" from "is this change
 | Wrong type, missing field, out of range (R1) | `schemas.py`, automatically by FastAPI | **422** (list of field errors) |
 | Roast date in the future (R2), unknown product, recipe not balanced / other coffee / other method (R5) | `service.py` → `RuleViolation` | **422** (one sentence) |
 | Not enough coffee for the dose (R6) | `service.py` → `Conflict` | **409** |
-| Coffee or brew does not exist | `service.py` → `NotFound` | **404** |
+| Coffee or brew does not exist, **or belongs to another user** | `service.py` → `NotFound` | **404** |
+| No token, or an expired / altered / wrongly signed one | `accounts.py` → `Unauthorized` | **401** + `WWW-Authenticate: Bearer` |
+| Logged in, but the role lacks the permission (e.g. a user adding a PHIN coffee) | `accounts.py` → `Forbidden` | **403** |
 | Created | `api.py` | **201** + `Location` header |
 | Deleted | `api.py` | **204** (no body) |
 
-`main.py` turns the three exception types into these status codes, so the service never has to know about HTTP.
+`main.py` turns these exception types into status codes, so the service never has to know about HTTP.
+
+## 4b. Security (lecture 08, walkthrough 08A)
+
+| Step | Where | What happens |
+| --- | --- | --- |
+| Create account | `accounts.register` | Email (lowercase, unique) + `hash_password()` from **pwdlib**. Role is always `user`. |
+| Log in | `POST /api/auth/token` → `accounts.login` | `verify_password()`; same "Wrong email or password." for both failures; then `TokenSigner.issue()` makes a **JWT** with `sub`, `iss`, `aud`, `exp`, `scope`, signed with HS256 and `DIALIN_JWT_SECRET`. |
+| Every protected request | `api.get_current_user` → `accounts.principal` | Reads `Authorization: Bearer …`, `TokenSigner.verify()` checks algorithm, key, issuer, audience, expiry → else **401**. Loads the user; permissions = `ROLE_PERMISSIONS[current role] ∩ token scope`. |
+| Admin-only action | `api.can_manage_products` | Needs `products:write`, else **403**; the service is never called. |
+| Own data only | `service._coffee`, `service._brew` | A coffee or brew of another user raises `NotFound` → **404**. |
+
+```python
+ROLE_PERMISSIONS = {
+    "user": frozenset(),
+    "admin": frozenset({"products:write"}),
+}
+```
+
+The secret key is read from the environment (`.env.example` lists the names, never values). Fictional local accounts for trying it: `demo@phin.local` / `phin-demo-2026` (user) and `admin@phin.local` / `phin-admin-2026` (admin).
 
 ## 5. The advice engine (`advice.py`)
 
@@ -161,8 +187,8 @@ Balanced always means "keep it and save it as the recipe": taste beats numbers.
 
 ## 6. The frontend (`frontend/`)
 
-- **Two pages**, switched by the URL hash: `#/` (coffee list) and `#/coffees/3` (detail). `route()` in `app.js` reads the hash; the HTML for each page is a `<template>` in `index.html`.
-- **All data comes from the API** with `fetch()`; nothing is stored in the browser.
+- **Pages**, switched by the URL hash: `#/login`, `#/` (coffee list) and `#/coffees/3` (detail). `route()` in `app.js` reads the hash; the HTML for each page is a `<template>` in `index.html`.
+- **All data comes from the API** with `fetch()`. The browser keeps only the login token (in `localStorage`) and sends it as `Authorization: Bearer <token>` with every request. A 401 answer clears the token and shows the login page.
 - **Errors**: `describeError()` turns FastAPI's 422 list into "Taste: Field required · Yield: …" and shows it next to the form. The typed values stay.
 - **Safety**: every text from the database is inserted as text (`node.append(...)`), never as HTML, so a note like `<script>` cannot run.
 - **Prefill**: the next brew starts with the last dose and grind, because usually only one thing changes.
@@ -175,7 +201,8 @@ pytest
 ```
 
 - `tests/test_advice.py`: the brewing rules alone (time windows, ratio windows, every advice branch).
-- `tests/test_api.py`: real HTTP requests against a fresh SQLite file per test: every status code, stock, cascade deletes, recipe rules, restart persistence.
+- `tests/test_api.py`: real HTTP requests as a logged-in user against a fresh SQLite file per test: every status code, stock, cascade deletes, recipe rules, restart persistence.
+- `tests/test_auth.py`: the security checks of lecture 08A (A17): signed out → 401, invalid tokens → 401, user → 403 and admin → 201 on the catalogue, another user's data → 404, password hashes.
 - `tests/test_contract.py`: the committed OpenAPI contract matches the code.
 
 ## 8. Questions you may get in coaching (with short answers)
@@ -185,4 +212,8 @@ pytest
 - **Where is the dose subtracted, and why there?** In `service.add_brew`, inside the transaction that also inserts the brew, so both happen or neither does.
 - **Why is the ratio not a column?** It is always `water ÷ dose` or `yield ÷ dose`; storing it would allow inconsistencies.
 - **What is dependency injection here?** `main.py` creates one `DialInService` with its session factory; FastAPI's `Depends(get_service)` hands it to each handler. Tests create the app with a temporary database instead: same code, different collaborator.
-- **How would you add user accounts?** A `users` table, `coffees.user_id` as a foreign key, and every service query filtered by the logged-in user.
+- **Authentication vs authorisation?** Authentication = who are you (password, then token; failure 401). Authorisation = what may you do (role permission → 403; ownership → 404).
+- **Why hash passwords and not encrypt them?** Encryption can be reversed with the key; a hash cannot. Login hashes the typed password with the stored salt and settings and compares (pwdlib `verify()`).
+- **What is in our JWT?** `sub` (user id), `iss`, `aud`, `exp` (30 min) and `scope`. It is signed, not encrypted: anyone can read it, nobody can change it without `DIALIN_JWT_SECRET`.
+- **Could a user make themselves admin?** No. The role lives in the database and is set by the server; permissions are the current role intersected with the token scope, so even a forged scope gives nothing.
+- **Why 404 and not 403 for another user's coffee?** 404 does not reveal that the ID exists (lecture 08: an ID locates data, it does not grant access).
