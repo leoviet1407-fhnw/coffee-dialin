@@ -1,11 +1,54 @@
-# PHIN Dial-in (https://www.figma.com/design/wAwisPu8mBdwfxbjY021eN/PHIN-Dial-in?node-id=1-307&t=Pj0qBKTYDaNcfAln-1)
+# PHIN Dial-in
 
 > *PHIN Dial-in automates dialing in coffee: it logs each Phin or espresso brew, tells you the one change to make next, saves the recipe that works, and warns you before your beans run out.*
 
 A web application branded for **PHIN Kafi** (Vietnamese coffee from Switzerland, [phinkafi.ch](https://phinkafi.ch), a team member's own brand), built around its coffees and two brew methods: the traditional **Phin filter** and the **espresso machine**.
 
 > Web-based Applications · FHNW · HS26 · group project
-> **Status: first working version** (backend, SQLite database, frontend, tests). User accounts and Docker follow the course schedule. How the code works: [docs/EXPLAINED.md](docs/EXPLAINED.md). 
+> **Status:** working application (backend, SQLite database, frontend, 45 tests, Postman collection). Not implemented: user accounts, Docker deployment. How the code works: [docs/EXPLAINED.md](docs/EXPLAINED.md).
+
+---
+
+## Submission overview
+
+| What | Where |
+| --- | --- |
+| Source code | [`dialin_api/`](dialin_api) backend (FastAPI, SQLAlchemy) · [`frontend/`](frontend) HTML, CSS, JavaScript · [`tests/`](tests) · [`scripts/`](scripts) |
+| Project documentation | This README: [analysis](#1-analysis), [design](#2-design), [implementation](#3-implementation), [plan](#4-plan), [decisions](#decisions) · Code and database walkthrough: [`docs/EXPLAINED.md`](docs/EXPLAINED.md) |
+| Team and contributions | [Team and responsibilities](#team-and-responsibilities) |
+| Run locally | [Quick start](#quick-start) below; details in [Run it](#run-it) |
+| Low-code / no-code exports | Figma design: [PHIN Dial-in in Figma](https://www.figma.com/design/wAwisPu8mBdwfxbjY021eN/PHIN-Dial-in?node-id=1-307&t=Pj0qBKTYDaNcfAln-1) · exports in [`docs/sketches/`](docs/sketches): sitemap, user flow and wireframes (`.svg`), all screens in one draw.io file (`.drawio`) |
+| API contract and test requests | [`contracts/dialin-api.openapi.json`](contracts/dialin-api.openapi.json) (OpenAPI 3.1) · [`postman/phin-dialin.postman_collection.json`](postman/phin-dialin.postman_collection.json) · interactive docs at `/docs` while the app runs |
+| Presentation recording (max. 20 min) | **Link: _to be added_** · Content: milestones, results, and one workflow in detail: logging a Phin brew → advice → saving the recipe |
+| Deployed application | Not publicly hosted (optional for this course). The app runs locally with the steps below. |
+
+### Quick start
+
+Requires Python 3.10 or newer (developed with 3.13). No API keys, accounts or external services are needed; the database is created automatically with demo data.
+
+macOS / Linux:
+
+```bash
+git clone https://github.com/leoviet1407-fhnw/coffee-dialin.git
+cd coffee-dialin
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements-test.txt
+uvicorn dialin_api.main:app --reload
+```
+
+Windows (PowerShell):
+
+```powershell
+git clone https://github.com/leoviet1407-fhnw/coffee-dialin.git
+cd coffee-dialin
+py -m venv .venv
+.venv\Scripts\Activate.ps1
+pip install -r requirements-test.txt
+uvicorn dialin_api.main:app --reload
+```
+
+Then open <http://localhost:8000> (app) and <http://localhost:8000/docs> (API). Run the tests with `pytest`.
 
 ---
 
@@ -370,8 +413,8 @@ To keep it simple, both methods share one brew log, one recipe workflow and one 
 
 | Member | Main responsibility | Contributions |
 | --- | --- | --- |
-| Pham Lac Viet Ha | Coordination, README, analysis, PHIN brand/UI, workflows, sketches, frontend | plan, design, Figma, frontend, first version of the code with AI help |
-| Janusz Buhler | API contract, backend, advice rules, data/persistence, stock rules, tests, deployment | |
+| Pham Lac Viet Ha | Coordination, README, analysis, PHIN brand/UI, workflows, sketches, frontend | plan, design, Figma wireframes, user flow and sitemap, frontend, SQLite version of the backend and docs with AI help, Postman collection, decisions |
+| Janusz Buhler | API contract, backend, advice rules, data/persistence, stock rules, tests, deployment | first backend prototype (FastAPI skeleton, JSON store, seed data, coffee CRUD with roast-date and low-stock rules, brew logging with stock rule and advice, tests for success and error cases, OpenAPI contract and sync test), Milestone 2 README; merged the prototype with the SQLite version and removed it |
 
 Both members review the whole project. Very unequal contributions may lead to individual grading.
 
