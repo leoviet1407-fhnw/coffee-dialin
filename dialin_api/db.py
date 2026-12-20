@@ -5,7 +5,7 @@ no database server to install. SQLAlchemy is the ORM: it maps the Python
 classes in models.py to tables and turns our Python code into SQL.
 """
 
-from sqlalchemy import create_engine, event
+from sqlalchemy import create_engine, event, inspect, text
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import DeclarativeBase, sessionmaker
 from sqlalchemy.pool import StaticPool
@@ -43,3 +43,18 @@ def create_tables(engine: Engine) -> None:
     from . import models  # noqa: F401  (registers the tables on Base)
 
     Base.metadata.create_all(engine)
+    upgrade_schema(engine)
+
+
+def upgrade_schema(engine: Engine) -> None:
+    """Bring a database from before user accounts up to date.
+
+    create_all() creates missing tables but never changes existing ones, so a
+    database made by the first version has no coffees.user_id column. Add it
+    once; seed.py then gives the old coffees to the demo account. (A larger
+    project would use Alembic migrations for this.)
+    """
+    columns = {c["name"] for c in inspect(engine).get_columns("coffees")}
+    if "user_id" not in columns:
+        with engine.begin() as conn:
+            conn.execute(text("ALTER TABLE coffees ADD COLUMN user_id INTEGER REFERENCES users (id) ON DELETE CASCADE"))

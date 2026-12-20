@@ -1,4 +1,4 @@
-"""End-to-end checks through HTTP. Each test gets a fresh SQLite file in a temp folder."""
+"""End-to-end checks through HTTP. Each test gets a fresh SQLite file and a logged-in user."""
 
 from datetime import date
 
@@ -6,6 +6,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from dialin_api.main import create_app
+from dialin_api.seed import DEMO_EMAIL, DEMO_PASSWORD
 
 TODAY = date(2026, 11, 11)
 PHIN = {"method": "phin", "dose_g": 18, "water_ml": 130, "water_temp_c": 93, "drip_time_s": 290,
@@ -14,10 +15,21 @@ ESPRESSO = {"method": "espresso", "dose_g": 18, "yield_g": 36, "shot_time_s": 28
             "taste": "balanced"}
 
 
+PASSWORD = "phin-and-espresso"
+
+
+def log_in(client: TestClient, email: str = "mia@example.com", password: str = PASSWORD) -> TestClient:
+    """Register (if needed) and put the login token on every later request of this client."""
+    client.post("/api/auth/register", json={"email": email, "password": password})
+    token = client.post("/api/auth/token", json={"email": email, "password": password}).json()["access_token"]
+    client.headers["Authorization"] = f"Bearer {token}"
+    return client
+
+
 @pytest.fixture
 def client(tmp_path):
     app = create_app(f"sqlite:///{tmp_path / 'test.db'}", demo_data=False, today=lambda: TODAY)
-    return TestClient(app)
+    return log_in(TestClient(app))
 
 
 def add_coffee(client, **extra) -> dict:
@@ -192,19 +204,20 @@ def test_delete_coffee_cascades(client):
 # ---- persistence and demo data ---------------------------------------------------------------
 
 
-def test_data_survives_a_restart(tmp_path):
+def test_data_and_logins_survive_a_restart(tmp_path):
     url = f"sqlite:///{tmp_path / 'restart.db'}"
-    first = TestClient(create_app(url, demo_data=False, today=lambda: TODAY))
+    first = log_in(TestClient(create_app(url, demo_data=False, today=lambda: TODAY)))
     coffee = first.post("/api/coffees", json={"product_id": "hanoi-haze", "roast_date": "2026-11-01"}).json()
     second = TestClient(create_app(url, demo_data=False, today=lambda: TODAY))
+    second.headers["Authorization"] = first.headers["Authorization"]  # same token, new server process
     assert second.get(f"/api/coffees/{coffee['id']}").json()["name"] == "Hanoi Haze"
 
 
 def test_demo_data_only_fills_an_empty_database(tmp_path):
     url = f"sqlite:///{tmp_path / 'demo.db'}"
-    client = TestClient(create_app(url, demo_data=True, today=lambda: TODAY))
+    client = log_in(TestClient(create_app(url, demo_data=True, today=lambda: TODAY)), DEMO_EMAIL, DEMO_PASSWORD)
     assert len(client.get("/api/coffees").json()) == 2
-    client = TestClient(create_app(url, demo_data=True, today=lambda: TODAY))
+    client = log_in(TestClient(create_app(url, demo_data=True, today=lambda: TODAY)), DEMO_EMAIL, DEMO_PASSWORD)
     assert len(client.get("/api/coffees").json()) == 2
 
 

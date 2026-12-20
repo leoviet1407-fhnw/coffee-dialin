@@ -6,6 +6,137 @@
     "version": "0.1.0"
   },
   "paths": {
+    "/api/auth/register": {
+      "post": {
+        "tags": [
+          "accounts"
+        ],
+        "summary": "Create an account (always with the user role)",
+        "operationId": "register_api_auth_register_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Credentials"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/User"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Email already registered.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessage"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid input, or valid input that breaks a business rule."
+          }
+        }
+      }
+    },
+    "/api/auth/token": {
+      "post": {
+        "tags": [
+          "accounts"
+        ],
+        "summary": "Log in: verify the password and issue a signed JWT",
+        "operationId": "issue_token_api_auth_token_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Credentials"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Token"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, wrong or expired login token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessage"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/me": {
+      "get": {
+        "tags": [
+          "accounts"
+        ],
+        "summary": "Who am I, and which permissions do I have?",
+        "operationId": "me_api_auth_me_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/User"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, wrong or expired login token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessage"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/products": {
       "get": {
         "tags": [
@@ -24,6 +155,153 @@
                   },
                   "type": "array",
                   "title": "Response List Products Api Products Get"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "products"
+        ],
+        "summary": "Admin only: add a coffee to the PHIN catalogue",
+        "operationId": "create_product_api_products_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProductCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Product"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, wrong or expired login token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessage"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Logged in, but this account may not do this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessage"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid input, or valid input that breaks a business rule."
+          },
+          "409": {
+            "description": "A product with this id exists.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessage"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/products/{product_id}": {
+      "put": {
+        "tags": [
+          "products"
+        ],
+        "summary": "Admin only: change a coffee in the PHIN catalogue",
+        "operationId": "update_product_api_products__product_id__put",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "product_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Product Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProductInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Product"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, wrong or expired login token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessage"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Logged in, but this account may not do this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessage"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid input, or valid input that breaks a business rule."
+          },
+          "404": {
+            "description": "No product with this id.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessage"
                 }
               }
             }
@@ -52,8 +330,23 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "Missing, wrong or expired login token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessage"
+                }
+              }
+            }
           }
-        }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
       },
       "post": {
         "tags": [
@@ -82,10 +375,25 @@
               }
             }
           },
+          "401": {
+            "description": "Missing, wrong or expired login token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessage"
+                }
+              }
+            }
+          },
           "422": {
             "description": "Invalid input, or valid input that breaks a business rule."
           }
-        }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
       }
     },
     "/api/coffees/{coffee_id}": {
@@ -95,6 +403,11 @@
         ],
         "summary": "Read Coffee",
         "operationId": "read_coffee_api_coffees__coffee_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "coffee_id",
@@ -118,8 +431,18 @@
               }
             }
           },
+          "401": {
+            "description": "Missing, wrong or expired login token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessage"
+                }
+              }
+            }
+          },
           "404": {
-            "description": "No record with this ID.",
+            "description": "No record with this ID for this user.",
             "content": {
               "application/json": {
                 "schema": {
@@ -146,6 +469,11 @@
         ],
         "summary": "Update Coffee",
         "operationId": "update_coffee_api_coffees__coffee_id__put",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "coffee_id",
@@ -179,8 +507,18 @@
               }
             }
           },
+          "401": {
+            "description": "Missing, wrong or expired login token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessage"
+                }
+              }
+            }
+          },
           "404": {
-            "description": "No record with this ID.",
+            "description": "No record with this ID for this user.",
             "content": {
               "application/json": {
                 "schema": {
@@ -200,6 +538,11 @@
         ],
         "summary": "Delete Coffee",
         "operationId": "delete_coffee_api_coffees__coffee_id__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "coffee_id",
@@ -216,8 +559,18 @@
           "204": {
             "description": "Successful Response"
           },
+          "401": {
+            "description": "Missing, wrong or expired login token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessage"
+                }
+              }
+            }
+          },
           "404": {
-            "description": "No record with this ID.",
+            "description": "No record with this ID for this user.",
             "content": {
               "application/json": {
                 "schema": {
@@ -246,6 +599,11 @@
         ],
         "summary": "List Brews",
         "operationId": "list_brews_api_coffees__coffee_id__brews_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "coffee_id",
@@ -289,8 +647,18 @@
               }
             }
           },
+          "401": {
+            "description": "Missing, wrong or expired login token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessage"
+                }
+              }
+            }
+          },
           "404": {
-            "description": "No record with this ID.",
+            "description": "No record with this ID for this user.",
             "content": {
               "application/json": {
                 "schema": {
@@ -317,6 +685,11 @@
         ],
         "summary": "Log a brew, subtract its dose from stock, get advice for the next one",
         "operationId": "add_brew_api_coffees__coffee_id__brews_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "coffee_id",
@@ -365,8 +738,18 @@
               }
             }
           },
+          "401": {
+            "description": "Missing, wrong or expired login token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessage"
+                }
+              }
+            }
+          },
           "404": {
-            "description": "No record with this ID.",
+            "description": "No record with this ID for this user.",
             "content": {
               "application/json": {
                 "schema": {
@@ -398,6 +781,11 @@
         ],
         "summary": "Read Brew",
         "operationId": "read_brew_api_brews__brew_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "brew_id",
@@ -421,8 +809,18 @@
               }
             }
           },
+          "401": {
+            "description": "Missing, wrong or expired login token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessage"
+                }
+              }
+            }
+          },
           "404": {
-            "description": "No record with this ID.",
+            "description": "No record with this ID for this user.",
             "content": {
               "application/json": {
                 "schema": {
@@ -449,6 +847,11 @@
         ],
         "summary": "Delete a brew and return its dose to stock",
         "operationId": "delete_brew_api_brews__brew_id__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "brew_id",
@@ -465,8 +868,18 @@
           "204": {
             "description": "Successful Response"
           },
+          "401": {
+            "description": "Missing, wrong or expired login token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessage"
+                }
+              }
+            }
+          },
           "404": {
-            "description": "No record with this ID.",
+            "description": "No record with this ID for this user.",
             "content": {
               "application/json": {
                 "schema": {
@@ -495,6 +908,11 @@
         ],
         "summary": "List Recipes",
         "operationId": "list_recipes_api_coffees__coffee_id__recipes_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "coffee_id",
@@ -522,8 +940,18 @@
               }
             }
           },
+          "401": {
+            "description": "Missing, wrong or expired login token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessage"
+                }
+              }
+            }
+          },
           "404": {
-            "description": "No record with this ID.",
+            "description": "No record with this ID for this user.",
             "content": {
               "application/json": {
                 "schema": {
@@ -552,6 +980,11 @@
         ],
         "summary": "Save a balanced brew as the recipe for this method (replaces the old one)",
         "operationId": "save_recipe_api_coffees__coffee_id__recipes__method__put",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "coffee_id",
@@ -593,8 +1026,18 @@
               }
             }
           },
+          "401": {
+            "description": "Missing, wrong or expired login token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessage"
+                }
+              }
+            }
+          },
           "404": {
-            "description": "No record with this ID.",
+            "description": "No record with this ID for this user.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1007,6 +1450,34 @@
         "title": "CoffeeUpdate",
         "description": "Replace a coffee's details, e.g. after opening a new bag."
       },
+      "Credentials": {
+        "properties": {
+          "email": {
+            "type": "string",
+            "maxLength": 120,
+            "pattern": "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$",
+            "title": "Email",
+            "examples": [
+              "mia@example.com"
+            ]
+          },
+          "password": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 8,
+            "title": "Password",
+            "examples": [
+              "phin-and-espresso"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "email",
+          "password"
+        ],
+        "title": "Credentials"
+      },
       "ErrorMessage": {
         "properties": {
           "detail": {
@@ -1243,6 +1714,121 @@
         ],
         "title": "Product"
       },
+      "ProductCreate": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Name",
+            "examples": [
+              "Hue Highlands"
+            ]
+          },
+          "origin": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Origin",
+            "examples": [
+              "100% Vietnamese Arabica"
+            ]
+          },
+          "roast_level": {
+            "$ref": "#/components/schemas/RoastLevel"
+          },
+          "bag_size_g": {
+            "type": "integer",
+            "maximum": 5000.0,
+            "minimum": 50.0,
+            "title": "Bag Size G",
+            "examples": [
+              250
+            ]
+          },
+          "shop_url": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Shop Url",
+            "examples": [
+              "https://phinkafi.ch"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9-]{2,40}$",
+            "title": "Id",
+            "description": "Lowercase letters, digits and dashes.",
+            "examples": [
+              "hue-highlands"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "origin",
+          "roast_level",
+          "bag_size_g",
+          "shop_url",
+          "id"
+        ],
+        "title": "ProductCreate"
+      },
+      "ProductInput": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Name",
+            "examples": [
+              "Hue Highlands"
+            ]
+          },
+          "origin": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Origin",
+            "examples": [
+              "100% Vietnamese Arabica"
+            ]
+          },
+          "roast_level": {
+            "$ref": "#/components/schemas/RoastLevel"
+          },
+          "bag_size_g": {
+            "type": "integer",
+            "maximum": 5000.0,
+            "minimum": 50.0,
+            "title": "Bag Size G",
+            "examples": [
+              250
+            ]
+          },
+          "shop_url": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Shop Url",
+            "examples": [
+              "https://phinkafi.ch"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "origin",
+          "roast_level",
+          "bag_size_g",
+          "shop_url"
+        ],
+        "title": "ProductInput",
+        "description": "Admin only: add or change a coffee in the PHIN catalogue."
+      },
       "Recipe": {
         "properties": {
           "coffee_id": {
@@ -1296,6 +1882,67 @@
         ],
         "title": "Taste"
       },
+      "Token": {
+        "properties": {
+          "access_token": {
+            "type": "string",
+            "title": "Access Token",
+            "description": "A signed JWT. Send it as the header  Authorization: Bearer <token>."
+          },
+          "token_type": {
+            "type": "string",
+            "const": "bearer",
+            "title": "Token Type"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Expires At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "access_token",
+          "token_type",
+          "expires_at"
+        ],
+        "title": "Token"
+      },
+      "User": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "email": {
+            "type": "string",
+            "title": "Email"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "user",
+              "admin"
+            ],
+            "title": "Role"
+          },
+          "permissions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Permissions"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "email",
+          "role",
+          "permissions"
+        ],
+        "title": "User"
+      },
       "ValidationError": {
         "properties": {
           "loc": {
@@ -1335,6 +1982,13 @@
           "type"
         ],
         "title": "ValidationError"
+      }
+    },
+    "securitySchemes": {
+      "HTTPBearer": {
+        "type": "http",
+        "description": "The access_token from POST /api/auth/token.",
+        "scheme": "bearer"
       }
     }
   }

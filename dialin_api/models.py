@@ -3,9 +3,10 @@
 Each class is one table; each attribute is one column. Relationships let us
 write coffee.brews instead of a manual SQL JOIN.
 
-    products 1 ──< coffees 1 ──< brews
-                       1
-                       └──< recipes >── 1 brews     (one recipe per coffee and method)
+    users 1 ──< coffees >── 0..1 products
+              1
+              ├──< brews
+              └──< recipes >── 1 brews     (one recipe per coffee and method)
 """
 
 from datetime import date, datetime
@@ -14,6 +15,20 @@ from sqlalchemy import CheckConstraint, Date, DateTime, Float, ForeignKey, Integ
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .db import Base
+
+
+class User(Base):
+    """An account. Each user sees only their own coffees; the role decides extra permissions."""
+
+    __tablename__ = "users"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    email: Mapped[str] = mapped_column(String(120), unique=True)
+    # Never the password itself: a salted hash from pwdlib (see security.py).
+    password_hash: Mapped[str] = mapped_column(String(200))
+    # Assigned on the server: "user" for every new account, "admin" only by the seed or a database change.
+    role: Mapped[str] = mapped_column(String(10), default="user")
+    created_at: Mapped[datetime] = mapped_column(DateTime)
 
 
 class Product(Base):
@@ -36,6 +51,8 @@ class Coffee(Base):
     __table_args__ = (CheckConstraint("grams_left >= 0", name="grams_left_not_negative"),)
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    # The owner. Nullable only so an older database can get the column added (see db.upgrade_schema).
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=True, index=True)
     product_id: Mapped[str | None] = mapped_column(ForeignKey("products.id"), nullable=True)
     name: Mapped[str] = mapped_column(String(80))
     origin: Mapped[str] = mapped_column(String(80))

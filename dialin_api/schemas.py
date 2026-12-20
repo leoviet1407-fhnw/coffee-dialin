@@ -34,6 +34,23 @@ class Method(str, Enum):
 # ---- products ------------------------------------------------------------------
 
 
+class ProductInput(BaseModel):
+    """Admin only: add or change a coffee in the PHIN catalogue."""
+
+    model_config = ConfigDict(use_enum_values=True)
+
+    name: str = Field(min_length=1, max_length=80, examples=["Hue Highlands"])
+    origin: str = Field(min_length=1, max_length=80, examples=["100% Vietnamese Arabica"])
+    roast_level: RoastLevel
+    bag_size_g: int = Field(ge=50, le=5000, examples=[250])
+    shop_url: str = Field(min_length=1, max_length=200, examples=["https://phinkafi.ch"])
+
+
+class ProductCreate(ProductInput):
+    id: str = Field(pattern=r"^[a-z0-9-]{2,40}$", examples=["hue-highlands"],
+                    description="Lowercase letters, digits and dashes.")
+
+
 class Product(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -163,3 +180,26 @@ class Recipe(BaseModel):
 
 class ErrorMessage(BaseModel):
     detail: str
+
+
+# ---- accounts ----------------------------------------------------------------------
+
+EMAIL_PATTERN = r"^[^@\s]+@[^@\s]+\.[^@\s]+$"  # a plain shape check; no mail is ever sent
+
+
+class Credentials(BaseModel):
+    email: str = Field(pattern=EMAIL_PATTERN, max_length=120, examples=["mia@example.com"])
+    password: str = Field(min_length=8, max_length=128, examples=["phin-and-espresso"])
+
+
+class User(BaseModel):
+    id: int
+    email: str
+    role: Literal["user", "admin"]
+    permissions: list[str]
+
+
+class Token(BaseModel):
+    access_token: str = Field(description="A signed JWT. Send it as the header  Authorization: Bearer <token>.")
+    token_type: Literal["bearer"]
+    expires_at: datetime
