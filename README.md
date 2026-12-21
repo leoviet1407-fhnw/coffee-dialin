@@ -458,6 +458,15 @@ To keep it simple, both methods share one brew log, one recipe workflow and one 
 | CW49 | 30 Nov – 6 Dec | Dockerfile; run from a clean checkout; finish README | Microservices & deployment class |
 | CW50 | 07 Dec | Final review; record the presentation (max. 20 min) | **Coaching: submission readiness** |
 
+### Coaching outcomes
+
+| Coaching | Attended | Outcome |
+| --- | --- | --- |
+| 1 · Design | Yes | We discussed the project idea and how we would build it. **Agreed: the coffee dial-in app** (PHIN Dial-in), which became the basis of this plan. |
+| 2 · Backend (26 Oct) | No | No coaching feedback; we continued with the plan above. |
+| 3 · Integration (16 Nov) | No | No coaching feedback; we continued with the plan above. |
+| 4 · Submission readiness (07 Dec) | No | No coaching feedback; we checked the final requirements against the project assessment guide ourselves (see the Submission overview). |
+
 ### Optional extensions (only if time allows)
 
 - **QR code on PHIN bags** linking to `…/#/add?product=saigon-drip`: the phone's own camera opens it, so the app needs no scanning code.
