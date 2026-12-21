@@ -498,7 +498,7 @@ To keep it simple, both methods share one brew log, one recipe workflow and one 
 | Member | Main responsibility | Contributions |
 | --- | --- | --- |
 | Pham Lac Viet Ha | Coordination, README, analysis, PHIN brand/UI, workflows, sketches, frontend | plan, design, Figma wireframes, user flow and sitemap, frontend incl. login page, SQLite version of the backend, user accounts and permissions, Dockerfile and docs with AI help, Postman collection, decisions |
-| Janusz Buhler | API contract, backend, advice rules, data/persistence, stock rules, tests, deployment | first backend prototype (FastAPI skeleton, JSON store, seed data, coffee CRUD with roast-date and low-stock rules, brew logging with stock rule and advice, tests for success and error cases, OpenAPI contract and sync test), Milestone 2 README; merged the prototype with the SQLite version and removed it |
+| Janusz Bühler | API contract, backend, advice rules, data/persistence, stock rules, tests, deployment | first backend prototype (FastAPI skeleton, JSON store, seed data, coffee CRUD with roast-date and low-stock rules, brew logging with stock rule and advice, tests for success and error cases, OpenAPI contract and sync test), Milestone 2 README; merged the prototype with the SQLite version and removed it |
 
 Both members review the whole project. Very unequal contributions may lead to individual grading.
 
